@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>カラダの巡り習慣チェック</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  /* ===== 納品後にここだけ差し替え ===== */
+  /* GAS_URL は <script> 冒頭の定数を編集してください */
+
+  :root{
+    --base:#FAF6F0;        /* 生成り */
+    --base-2:#F3ECE1;      /* やや濃い生成り(カード等) */
+    --green:#7A9B76;       /* ハーブグリーン */
+    --green-d:#5F7E5C;     /* 濃いグリーン */
+    --terra:#C88A6B;       /* テラコッタ */
+    --ink:#4A443C;         /* 文字色 */
+    --ink-2:#8A8378;       /* 補助文字 */
+    --line:#E3D9CB;        /* 罫線 */
+    --shadow:0 2px 10px rgba(90,80,60,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","游ゴシック","Yu Gothic","メイリオ",sans-serif;
+    background:var(--base);
+    color:var(--ink);
+    line-height:1.7;
+    font-size:16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    background:var(--base);
+    position:relative;
+  }
+  .screen{display:none;padding:24px 20px 40px;animation:fade .35s ease;}
+  .screen.active{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  h1{font-size:24px;line-height:1.4;margin:0 0 12px;font-weight:700;}
+  h2{font-size:19px;margin:0 0 14px;font-weight:700;}
+  p{margin:0 0 14px;}
+  .lead{color:var(--ink-2);font-size:15px;}
+  .note{font-size:12px;color:var(--ink-2);background:var(--base-2);border-radius:10px;padding:10px 12px;margin-top:18px;}
+  .num{font-size:1.8em;font-weight:700;color:var(--terra);letter-spacing:.02em;}
+
+  /* ボタン */
+  .btn{
+    display:block;width:100%;min-height:52px;
+    border:none;border-radius:14px;
+    background:var(--green);color:#fff;
+    font-size:17px;font-weight:700;
+    cursor:pointer;padding:14px 16px;
+    box-shadow:var(--shadow);
+    transition:transform .08s ease,background .2s ease;
+    font-family:inherit;
+  }
+  .btn:active{transform:scale(.98);background:var(--green-d);}
+  .btn[disabled]{background:#C9C6BE;color:#F2F0EB;box-shadow:none;cursor:default;}
+  .btn-ghost{
+    background:transparent;color:var(--ink-2);
+    box-shadow:none;font-size:14px;min-height:auto;
+    padding:10px;font-weight:500;
+  }
+  .btn-ghost:active{background:transparent;transform:none;color:var(--ink);}
+
+  /* 導入画面の装飾 */
+  .hero{
+    background:linear-gradient(160deg,#EDF1E8,#F7F1E7);
+    border-radius:20px;padding:30px 22px;margin-bottom:22px;
+    text-align:center;position:relative;overflow:hidden;
+  }
+  .hero .leaf{font-size:38px;display:block;margin-bottom:6px;}
+  .hero h1{margin-bottom:10px;}
+  .time-badge{
+    display:inline-block;background:#fff;color:var(--green-d);
+    border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700;
+    margin-top:8px;box-shadow:var(--shadow);
+  }
+
+  /* 基本情報フォーム */
+  .field{margin-bottom:20px;}
+  .field label{display:block;font-size:15px;font-weight:700;margin-bottom:8px;}
+  .field .req{color:var(--terra);font-size:12px;margin-left:6px;}
+  .field .opt{color:var(--ink-2);font-size:12px;margin-left:6px;font-weight:500;}
+  .field .hint{font-size:12px;color:var(--ink-2);margin-top:6px;}
+  input[type=text],input[type=number]{
+    width:100%;min-height:50px;border:1.5px solid var(--line);
+    border-radius:12px;padding:12px 14px;font-size:16px;
+    background:#fff;color:var(--ink);font-family:inherit;
+  }
+  input:focus{outline:none;border-color:var(--green);}
+  .err{color:var(--terra);font-size:13px;margin-top:6px;display:none;}
+  .err.show{display:block;}
+
+  /* チェックボックスカード群 */
+  .checks{display:flex;flex-direction:column;gap:10px;}
+  .check{
+    display:flex;align-items:center;gap:12px;
+    border:1.5px solid var(--line);border-radius:12px;
+    padding:12px 14px;background:#fff;cursor:pointer;font-size:15px;
+    transition:border-color .15s,background .15s;
+  }
+  .check input{width:20px;height:20px;accent-color:var(--green);flex-shrink:0;}
+  .check.on{border-color:var(--green);background:#F2F6EF;}
+
+  /* 質問画面 */
+  .progress-wrap{margin-bottom:22px;}
+  .progress-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .cat-label{font-size:14px;font-weight:700;color:var(--green-d);}
+  .q-count{font-size:13px;color:var(--ink-2);font-weight:700;}
+  .bar{height:8px;background:var(--base-2);border-radius:999px;overflow:hidden;}
+  .bar-fill{height:100%;background:var(--green);border-radius:999px;transition:width .35s ease;width:0;}
+  .q-text{font-size:20px;font-weight:700;line-height:1.5;margin:8px 0 22px;}
+  .options{display:flex;flex-direction:column;gap:12px;}
+  .option{
+    width:100%;min-height:56px;text-align:left;
+    border:1.5px solid var(--line);border-radius:14px;
+    background:#fff;color:var(--ink);
+    font-size:16px;font-weight:500;padding:15px 18px;cursor:pointer;
+    box-shadow:var(--shadow);transition:transform .08s,border-color .15s,background .15s;
+    font-family:inherit;line-height:1.4;
+  }
+  .option:active{transform:scale(.985);border-color:var(--green);background:#F2F6EF;}
+  .option.selected{border-color:var(--green);background:#EDF1E8;}
+  .q-back{margin-top:20px;}
+
+  /* カテゴリ中間画面 */
+  #transition{
+    display:none;position:absolute;inset:0;z-index:20;
+    background:var(--base);
+    align-items:center;justify-content:center;text-align:center;
+    flex-direction:column;padding:40px;
+    animation:fade .3s ease;
+  }
+  #transition.active{display:flex;}
+  #transition .t-emoji{font-size:56px;margin-bottom:16px;}
+  #transition .t-small{font-size:15px;color:var(--ink-2);margin-bottom:6px;}
+  #transition .t-name{font-size:26px;font-weight:700;color:var(--green-d);}
+
+  /* 同意画面 */
+  .consent-box{
+    background:var(--base-2);border-radius:14px;padding:18px;
+    font-size:14px;color:var(--ink);margin:16px 0 20px;line-height:1.8;
+  }
+  .agree{
+    display:flex;align-items:flex-start;gap:12px;
+    border:1.5px solid var(--line);border-radius:12px;
+    padding:14px;background:#fff;cursor:pointer;margin-bottom:22px;
+  }
+  .agree.on{border-color:var(--green);background:#F2F6EF;}
+  .agree input{width:22px;height:22px;accent-color:var(--green);flex-shrink:0;margin-top:1px;}
+  .agree span{font-size:15px;font-weight:700;}
+
+  /* 結果画面 */
+  .result-type{
+    text-align:center;background:linear-gradient(160deg,#EDF1E8,#F7F1E7);
+    border-radius:20px;padding:26px 20px;margin-bottom:20px;
+  }
+  .result-type .lead-in{font-size:14px;color:var(--ink-2);margin-bottom:8px;}
+  .result-type .type-emoji{font-size:52px;display:block;margin-bottom:6px;}
+  .result-type .type-name{font-size:26px;font-weight:700;color:var(--green-d);}
+  .gap-box{
+    background:#fff;border:1.5px solid var(--line);border-radius:14px;
+    padding:16px 18px;margin-bottom:20px;text-align:center;
+  }
+  .gap-box .gap-row{font-size:15px;}
+  .gap-box .gap-diff{font-size:20px;font-weight:700;color:var(--terra);margin-top:4px;}
+  .chart-card{
+    background:#fff;border:1.5px solid var(--line);border-radius:16px;
+    padding:16px 12px;margin-bottom:20px;
+  }
+  .chart-card h2{text-align:center;font-size:16px;margin-bottom:6px;}
+  .section{
+    background:#fff;border:1.5px solid var(--line);border-radius:16px;
+    padding:18px;margin-bottom:18px;
+  }
+  .section h2{font-size:17px;color:var(--green-d);}
+  .desc{font-size:15px;line-height:1.85;}
+  .todo{list-style:none;padding:0;margin:0;counter-reset:t;}
+  .todo li{
+    display:flex;gap:12px;align-items:flex-start;padding:12px 0;
+    border-bottom:1px solid var(--line);font-size:15px;line-height:1.6;
+  }
+  .todo li:last-child{border-bottom:none;}
+  .todo li::before{
+    counter-increment:t;content:counter(t);
+    flex-shrink:0;width:26px;height:26px;border-radius:50%;
+    background:var(--green);color:#fff;font-weight:700;font-size:14px;
+    display:flex;align-items:center;justify-content:center;margin-top:1px;
+  }
+  .line-cta{
+    background:linear-gradient(160deg,#F7F1E7,#EDF1E8);
+    border-radius:16px;padding:22px 18px;text-align:center;margin-bottom:18px;
+  }
+  .line-cta h2{font-size:17px;line-height:1.5;}
+  .line-cta .qr{
+    width:180px;height:180px;margin:14px auto;display:block;
+    border-radius:12px;background:#fff;object-fit:contain;
+    border:1px solid var(--line);
+  }
+  .line-cta .qr-fallback{
+    width:180px;height:180px;margin:14px auto;
+    border:2px dashed var(--terra);border-radius:12px;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    color:var(--ink-2);font-size:13px;padding:14px;background:#fff;
+  }
+  .line-cta .ss-msg{
+    font-size:15px;font-weight:700;color:var(--ink);
+    background:#fff;border-radius:12px;padding:14px;margin-top:12px;line-height:1.6;
+  }
+  .line-cta .line-add{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;min-height:54px;margin:14px 0 4px;
+    background:#06C755;color:#fff;font-size:17px;font-weight:800;
+    text-decoration:none;border-radius:14px;box-shadow:var(--shadow);
+  }
+  .line-cta .line-add:active{transform:scale(.98);}
+  .line-cta .line-id{
+    font-size:15px;color:var(--ink);margin-top:12px;line-height:1.7;
+    background:#fff;border:1.5px dashed var(--green);border-radius:12px;padding:12px 14px;
+  }
+  .line-cta .line-id .id-num{
+    display:inline-block;font-size:20px;font-weight:800;color:var(--green-d);
+    letter-spacing:.04em;margin:2px 0;
+    -webkit-user-select:all;user-select:all;
+  }
+  .line-cta .line-id .id-note{display:block;font-size:12px;color:var(--ink-2);margin-top:4px;}
+  .result-note{font-size:12px;color:var(--ink-2);text-align:center;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 1. 導入画面 -->
+  <section id="intro" class="screen active">
+    <div class="hero">
+      <span class="leaf">🌿</span>
+      <h1>カラダの巡り<br>習慣チェック</h1>
+      <p class="lead">血管年齢の結果、気になりませんでしたか?<br>20の質問で、その理由と“あなたのタイプ”がわかります</p>
+      <span class="time-badge">⏱ 約3分</span>
+    </div>
+    <button class="btn" onclick="goBasic()">チェックをはじめる</button>
+    <div class="note">本チェックは医学的診断ではなく、生活習慣のセルフチェックです。</div>
+  </section>
+
+  <!-- 2. 基本情報入力 -->
+  <section id="basic" class="screen">
+    <h1>まずはあなたのこと</h1>
+    <p class="lead">結果のご案内に使います。</p>
+
+    <div class="field">
+      <label>お名前<span class="opt">(ニックネーム可)</span><span class="req">必須</span></label>
+      <input type="text" id="in-name" placeholder="例:ルミ" autocomplete="off">
+      <div class="err" id="err-name">お名前を入力してください</div>
+    </div>
+
+    <div class="field">
+      <label>年齢<span class="req">必須</span></label>
+      <input type="number" id="in-age" inputmode="numeric" placeholder="例:42" min="1" max="120">
+      <div class="err" id="err-age">年齢を数字で入力してください</div>
+    </div>
+
+    <div class="field">
+      <label>本日測定した血管年齢<span class="opt">任意</span></label>
+      <input type="number" id="in-vasc" inputmode="numeric" placeholder="例:51" min="1" max="120">
+      <div class="hint">未測定・わからない場合は空欄でOK</div>
+    </div>
+
+    <div class="field">
+      <label>ダイエットや美容で、これまで試したことがあるもの<span class="opt">任意・複数選択可</span></label>
+      <div class="checks" id="tried-checks"></div>
+    </div>
+
+    <button class="btn" onclick="startQuiz()">質問にすすむ</button>
+    <button class="btn-ghost" onclick="show('intro')">← もどる</button>
+  </section>
+
+  <!-- 3. 質問画面 -->
+  <section id="quiz" class="screen">
+    <div class="progress-wrap">
+      <div class="progress-top">
+        <span class="cat-label" id="cat-label"></span>
+        <span class="q-count" id="q-count"></span>
+      </div>
+      <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+    </div>
+    <div class="q-text" id="q-text"></div>
+    <div class="options" id="options"></div>
+    <div class="q-back">
+      <button class="btn-ghost" id="back-btn" onclick="prevQ()">← もどる</button>
+    </div>
+  </section>
+
+  <!-- カテゴリ中間画面 -->
+  <div id="transition">
+    <span class="t-emoji" id="t-emoji"></span>
+    <span class="t-small">つぎは</span>
+    <span class="t-name" id="t-name"></span>
+  </div>
+
+  <!-- 4. 送信確認(同意) -->
+  <section id="consent" class="screen">
+    <h1>診断結果を表示します</h1>
+    <div class="consent-box">
+      ご入力内容(お名前・回答)は、診断結果のご案内および個別相談でのアドバイスのために利用します。
+    </div>
+    <label class="agree" id="agree-card">
+      <input type="checkbox" id="agree-check" onchange="onAgree()">
+      <span>上記に同意する</span>
+    </label>
+    <button class="btn" id="result-btn" disabled onclick="submitAndShow()">結果を見る</button>
+    <button class="btn-ghost" onclick="backToLastQ()">← もどる</button>
+  </section>
+
+  <!-- 5. 結果画面 -->
+  <section id="result" class="screen">
+    <div class="result-type">
+      <div class="lead-in">あなたは</div>
+      <span class="type-emoji" id="r-emoji"></span>
+      <div class="type-name" id="r-type"></div>
+    </div>
+
+    <div class="gap-box" id="gap-box" style="display:none">
+      <div class="gap-row" id="gap-row"></div>
+      <div class="gap-diff" id="gap-diff"></div>
+    </div>
+
+    <div class="chart-card">
+      <h2>5つの視点マップ</h2>
+      <canvas id="radar" width="300" height="300"></canvas>
+    </div>
+
+    <div class="section">
+      <h2 id="r-desc-title"></h2>
+      <p class="desc" id="r-desc"></p>
+    </div>
+
+    <div class="section">
+      <h2>今日からできること 3つ</h2>
+      <ul class="todo" id="r-todo"></ul>
+    </div>
+
+    <div class="line-cta">
+      <h2>あなたのタイプに合わせた具体的なプランは、個別相談でお伝えします</h2>
+      <img src="line-qr.png" alt="LINE友だち追加QRコード" class="qr"
+           onerror="this.outerHTML='<div class=\'qr-fallback\'>ここにLINEの<br>QRコードが入ります<br>(line-qr.png)</div>'">
+      <!-- このスマホで見ている方向け(QRが読めないとき) -->
+      <a class="line-add" href="https://line.me/ti/p/~63rumi63rumi">＋ LINEで友だち追加</a>
+      <div class="line-id">
+        QRが読み取れないときは、LINEのID検索で
+        <span class="id-num">63rumi63rumi</span>
+        <span class="id-note">「ホーム」→「友だち追加」→「ID検索」で検索してください</span>
+      </div>
+      <div class="ss-msg">LINE追加後、この結果画面のスクリーンショットを送ってください📷<br>直接、結果を見ながらお返事します</div>
+    </div>
+    <div class="result-note">本チェックは医学的診断ではなく、生活習慣のセルフチェックです。</div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   ▼ 納品後に差し替える設定はここ1箇所だけ
+   GASのWebアプリURLを貼り付けてください
+   ============================================================ */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxCIFssKo3WfgnPsAxtSNGqqYUQUSWQZs8wWO7JuFz962y5tavg1pYMi_HHFe548PRxuA/exec";
+/* ============================================================ */
+
+/* ---- カテゴリ定義(表示順 = A→E) ---- */
+const CATS = [
+  { key:"food",        name:"食習慣",         emoji:"🍚" },
+  { key:"circulation", name:"めぐり・冷え",   emoji:"🌡" },
+  { key:"sleep",       name:"ストレス・睡眠", emoji:"🌙" },
+  { key:"metabolism",  name:"運動・代謝",     emoji:"🏃‍♀️" },
+  { key:"beauty",      name:"美容・うるおい", emoji:"✨" },
+];
+
+/* ---- 同点時のタイプ判定 優先順位: B > A > C > D > E ---- */
+const TIE_PRIORITY = [1, 0, 2, 3, 4];
+
+/* ---- 「これまで試したこと」選択肢(表示順・スコア非関与) ---- */
+const TRIED_OPTIONS = ["サプリメント","エステ・サロン","ジム・パーソナルトレーニング","置き換えダイエット","糖質制限","特になし"];
+
+/* ---- 全20問(本書記載の並び順で固定・シャッフルしない) ---- */
+/* opt: [表示テキスト, 配点] */
+const QUESTIONS = [
+  // A: 食習慣
+  { cat:0, q:"甘い飲み物やお菓子をとる頻度は?",
+    opt:[["ほぼ毎日",1],["週4〜5回",2],["週1〜2回",3],["ほとんどとらない",4]] },
+  { cat:0, q:"夕食の時間は?",
+    opt:[["21時以降が多い",1],["日によってバラバラ",2],["だいたい20時台",3],["19時台までにとることが多い",4]] },
+  { cat:0, q:"野菜・きのこ・海藻を食べる量は?",
+    opt:[["毎食しっかり",4],["1日1〜2食はとる",3],["意識しているが少なめ",2],["ほとんどとらない",1]] },
+  { cat:0, q:"食べるスピードは?",
+    opt:[["かなり早いと言われる",1],["どちらかというと早い",2],["ふつう",3],["よく噛んでゆっくり",4]] },
+  // B: めぐり・冷え
+  { cat:1, q:"手足の冷えを感じますか?",
+    opt:[["一年中冷えている",1],["冬はつらい",2],["たまに感じる",3],["ほとんど感じない",4]] },
+  { cat:1, q:"夕方の脚のむくみは?",
+    opt:[["ほぼ毎日気になる",1],["週の半分くらい",2],["たまに",3],["ほとんどない",4]] },
+  { cat:1, q:"肩こり・首こりは?",
+    opt:[["慢性的でつらい",1],["よくある",2],["たまにある",3],["ほとんどない",4]] },
+  { cat:1, q:"湯船に浸かる頻度は?",
+    opt:[["ほぼ毎日",4],["週3〜4回",3],["週1〜2回",2],["ほぼシャワーのみ",1]] },
+  // C: ストレス・睡眠
+  { cat:2, q:"朝起きたとき、疲れが残っている感じは?",
+    opt:[["ほぼ毎朝",1],["週の半分くらい",2],["たまに",3],["ほとんどない(すっきり起きられる)",4]] },
+  { cat:2, q:"睡眠時間は平均どのくらい?",
+    opt:[["5時間未満",1],["5〜6時間",2],["6〜7時間",3],["7時間以上",4]] },
+  { cat:2, q:"寝る直前までスマホを見ていますか?",
+    opt:[["布団の中でも見ている",1],["だいたい見ている",2],["見ない日もある",3],["寝る30分前には手放す",4]] },
+  { cat:2, q:"自分のためだけのリラックス時間は?",
+    opt:[["ほぼ取れていない",1],["週に1回あるかないか",2],["週に数回はある",3],["毎日少しでも確保している",4]] },
+  // D: 運動・代謝
+  { cat:3, q:"意識的な運動(ウォーキング含む)の頻度は?",
+    opt:[["ほとんどしない",1],["月に数回",2],["週1〜2回",3],["週3回以上",4]] },
+  { cat:3, q:"日常でエレベーターより階段を選びますか?",
+    opt:[["ほぼ階段",4],["半々くらい",3],["だいたいエレベーター",2],["階段はほぼ使わない",1]] },
+  { cat:3, q:"1日のうち座りっぱなしの時間は?",
+    opt:[["8時間以上",1],["6〜8時間",2],["4〜6時間",3],["4時間未満",4]] },
+  { cat:3, q:"「昔より太りやすくなった」と感じますか?",
+    opt:[["かなり感じる",1],["まあまあ感じる",2],["少し感じる",3],["あまり感じない",4]] },
+  // E: 美容・うるおい
+  { cat:4, q:"肌のくすみや顔色の悪さが気になりますか?",
+    opt:[["とても気になる",1],["まあまあ気になる",2],["少し気になる",3],["あまり気にならない",4]] },
+  { cat:4, q:"肌の乾燥・ハリ不足は?",
+    opt:[["一年中気になる",1],["季節によってつらい",2],["たまに気になる",3],["ほとんど気にならない",4]] },
+  { cat:4, q:"水やお茶をどのくらい飲みますか?(コーヒー・アルコール除く)",
+    opt:[["コップ2杯以下",1],["3〜4杯",2],["5〜6杯",3],["7杯以上(1.5L目安)",4]] },
+  { cat:4, q:"紫外線対策・保湿ケアは?",
+    opt:[["毎日欠かさず",4],["だいたいしている",3],["気が向いたとき",2],["ほとんどしない",1]] },
+];
+
+/* ---- タイプ別文言(確定版・改変せずそのまま使用) ---- */
+const TYPES = {
+  food: {
+    name:"こっそり糖質タイプ", emoji:"🍰",
+    desc:"気づかないうちに糖質や食べ方のクセがカラダに負担をかけているかも。食後の血糖値の波は、めぐりのコンディションやダイエットの効率にも関わると言われています。血管年齢のギャップ、心当たりはこのあたりかもしれません。",
+    todo:["飲み物をまず無糖に変える","「ベジファースト」で野菜から食べる","ひと口30回を目安によく噛む"]
+  },
+  circulation: {
+    name:"めぐり停滞タイプ", emoji:"🧊",
+    desc:"冷えやむくみのサインが出ています。めぐりが滞りがちだと、カラダのすみずみに栄養が届きにくく、代謝面でも肌のコンディション面でも損をしがち。「食べてないのに変わらない」と感じる方に多いタイプです。",
+    todo:["シャワーを湯船に変える(10分でOK)","ふくらはぎを1日1回もみほぐす","温かい飲み物を選ぶ習慣をつける"]
+  },
+  sleep: {
+    name:"おつかれ回復不足タイプ", emoji:"🌙",
+    desc:"睡眠とストレスケアが追いついていないサイン。カラダは寝ている間にメンテナンスされるので、回復が不足すると、めぐり・食欲・肌のすべてに影響が出やすくなります。がんばり屋さんに多いタイプです。",
+    todo:["寝る30分前にスマホを手放す","湯船で体温を上げてから寝る","5分でいいので「自分だけの時間」をつくる"]
+  },
+  metabolism: {
+    name:"代謝スローダウンタイプ", emoji:"🐢",
+    desc:"筋肉量や活動量の低下で、消費のエンジンが小さくなっているかも。同じ食事でも消費が減れば差が生まれます。「昔と同じ生活なのに…」と感じる方の多くがこのタイプ。逆に言えば、動きを少し足すだけで変化を感じやすいタイプでもあります。",
+    todo:["エレベーターを1つ手前で降りて階段","1時間に1回立ち上がる","歯みがき中にかかと上げ"]
+  },
+  beauty: {
+    name:"うるおい不足タイプ", emoji:"🌵",
+    desc:"水分やケアが足りず、肌やカラダが「渇きサイン」を出している状態。水分はめぐりの土台。不足すると、くすみやハリ不足として表に出やすくなります。内側からのケアで差がつきやすいタイプです。",
+    todo:["起きたらまずコップ1杯の水","水筒を持ち歩いてこまめに飲む","保湿は「時間が経つ前に」すぐ塗る"]
+  },
+};
+
+/* ================= 状態 ================= */
+const answers = new Array(QUESTIONS.length).fill(null); // 各問の配点(1〜4)を保持
+let currentQ = 0;
+let radarChart = null;
+
+/* ================= 画面遷移ユーティリティ ================= */
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+/* ================= 導入 → 基本情報 ================= */
+function goBasic(){
+  show("basic");
+  window.scrollTo(0,0);
+}
+
+/* 「試したこと」チェックボックス生成 */
+(function buildTried(){
+  const wrap = document.getElementById("tried-checks");
+  TRIED_OPTIONS.forEach((label,i)=>{
+    const el = document.createElement("label");
+    el.className = "check";
+    el.innerHTML = `<input type="checkbox" value="${label}" onchange="toggleCheck(this)"><span>${label}</span>`;
+    wrap.appendChild(el);
+  });
+})();
+function toggleCheck(input){
+  input.closest(".check").classList.toggle("on", input.checked);
+}
+
+/* ================= 基本情報バリデーション → クイズ開始 ================= */
+function startQuiz(){
+  const name = document.getElementById("in-name").value.trim();
+  const age = document.getElementById("in-age").value.trim();
+  let ok = true;
+
+  const errName = document.getElementById("err-name");
+  if(!name){ errName.classList.add("show"); ok=false; } else { errName.classList.remove("show"); }
+
+  const errAge = document.getElementById("err-age");
+  const ageNum = Number(age);
+  if(!age || isNaN(ageNum) || ageNum<=0){ errAge.classList.add("show"); ok=false; } else { errAge.classList.remove("show"); }
+
+  if(!ok) return;
+
+  currentQ = 0;
+  show("quiz");
+  renderQ(0);
+}
+
+/* ================= 質問描画 ================= */
+function renderQ(i){
+  currentQ = i;
+  const item = QUESTIONS[i];
+  const cat = CATS[item.cat];
+
+  document.getElementById("cat-label").textContent = `${cat.emoji} ${cat.name}`;
+  document.getElementById("q-count").textContent = `Q${i+1}/${QUESTIONS.length}`;
+  document.getElementById("bar-fill").style.width = ((i)/QUESTIONS.length*100) + "%";
+  document.getElementById("q-text").textContent = item.q;
+
+  const box = document.getElementById("options");
+  box.innerHTML = "";
+  item.opt.forEach(([text,score])=>{
+    const b = document.createElement("button");
+    b.className = "option" + (answers[i]===score ? " selected" : "");
+    b.textContent = text;
+    b.onclick = ()=>selectAnswer(i, score);
+    box.appendChild(b);
+  });
+
+  document.getElementById("back-btn").style.visibility = (i===0) ? "hidden" : "visible";
+  window.scrollTo(0,0);
+}
+
+/* 選択肢タップ → 記録 → 次へ(戻って変更しても上書きなので二重計上なし) */
+function selectAnswer(i, score){
+  answers[i] = score;
+  const next = i + 1;
+
+  if(next >= QUESTIONS.length){
+    // バーを完了に
+    document.getElementById("bar-fill").style.width = "100%";
+    setTimeout(()=>show("consent"), 180);
+    return;
+  }
+
+  // カテゴリが切り替わるなら中間画面をはさむ
+  if(QUESTIONS[next].cat !== QUESTIONS[i].cat){
+    showTransition(QUESTIONS[next].cat, ()=>renderQ(next));
+  } else {
+    setTimeout(()=>renderQ(next), 120);
+  }
+}
+
+/* 戻る */
+function prevQ(){
+  if(currentQ > 0) renderQ(currentQ - 1);
+}
+function backToLastQ(){
+  show("quiz");
+  renderQ(QUESTIONS.length - 1);
+}
+
+/* カテゴリ中間画面(約1秒) */
+function showTransition(catIndex, done){
+  const cat = CATS[catIndex];
+  document.getElementById("t-emoji").textContent = cat.emoji;
+  document.getElementById("t-name").textContent = `【${cat.name}】について`;
+  const t = document.getElementById("transition");
+  t.classList.add("active");
+  setTimeout(()=>{
+    t.classList.remove("active");
+    done();
+  }, 1000);
+}
+
+/* ================= 同意チェック ================= */
+function onAgree(){
+  const checked = document.getElementById("agree-check").checked;
+  document.getElementById("agree-card").classList.toggle("on", checked);
+  document.getElementById("result-btn").disabled = !checked;
+}
+
+/* ================= スコア集計 ================= */
+function computeScores(){
+  const sums = { food:0, circulation:0, sleep:0, metabolism:0, beauty:0 };
+  QUESTIONS.forEach((item,i)=>{
+    sums[CATS[item.cat].key] += (answers[i] || 0);
+  });
+  return sums;
+}
+
+/* 最低スコアカテゴリ → タイプ(同点は優先順位で解決) */
+function decideType(scores){
+  let minVal = Infinity;
+  CATS.forEach(c=>{ if(scores[c.key] < minVal) minVal = scores[c.key]; });
+  for(const idx of TIE_PRIORITY){
+    if(scores[CATS[idx].key] === minVal) return CATS[idx].key;
+  }
+  return CATS[0].key;
+}
+
+/* ================= 送信 → 結果表示 ================= */
+function submitAndShow(){
+  const scores = computeScores();
+  const typeKey = decideType(scores);
+  const type = TYPES[typeKey];
+
+  const name = document.getElementById("in-name").value.trim();
+  const age = Number(document.getElementById("in-age").value.trim());
+  const vascRaw = document.getElementById("in-vasc").value.trim();
+  const vascularAge = vascRaw==="" ? null : Number(vascRaw);
+  const triedBefore = Array.from(document.querySelectorAll("#tried-checks input:checked")).map(el=>el.value);
+
+  const payload = {
+    timestamp: new Date().toISOString(),
+    name: name,
+    age: age,
+    vascularAge: vascularAge,
+    triedBefore: triedBefore,
+    scores: scores,
+    type: type.name,
+    answers: answers.slice(),
+  };
+
+  // GASへ送信(失敗してもUIは妨げない)
+  try {
+    fetch(GAS_URL, {
+      method:"POST",
+      mode:"no-cors",
+      headers:{ "Content-Type":"text/plain" },
+      body: JSON.stringify(payload),
+    }).catch(err=>console.error("GAS送信エラー:", err));
+  } catch(err){
+    console.error("GAS送信エラー:", err);
+  }
+
+  renderResult(typeKey, scores, age, vascularAge);
+  show("result");
+}
+
+/* ================= 結果描画 ================= */
+function renderResult(typeKey, scores, age, vascularAge){
+  const type = TYPES[typeKey];
+
+  document.getElementById("r-emoji").textContent = type.emoji;
+  document.getElementById("r-type").textContent = `【${type.name}】でした`;
+  document.getElementById("r-desc-title").textContent = `${type.emoji} ${type.name}`;
+  document.getElementById("r-desc").textContent = type.desc;
+
+  const todo = document.getElementById("r-todo");
+  todo.innerHTML = "";
+  type.todo.forEach(t=>{
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${t}</span>`;
+    todo.appendChild(li);
+  });
+
+  // 血管年齢ギャップ(入力時のみ)
+  const gapBox = document.getElementById("gap-box");
+  if(vascularAge !== null && !isNaN(vascularAge)){
+    const diff = vascularAge - age;
+    const sign = diff>0 ? `+${diff}` : `${diff}`;
+    document.getElementById("gap-row").textContent = `実年齢 ${age}歳 / 血管年齢 ${vascularAge}歳`;
+    document.getElementById("gap-diff").textContent = `(${sign}歳)`;
+    gapBox.style.display = "block";
+  } else {
+    gapBox.style.display = "none";
+  }
+
+  drawRadar(scores);
+}
+
+/* レーダーチャート(各カテゴリ 4〜16点 → 100点満点換算) */
+function drawRadar(scores){
+  const labels = CATS.map(c=>c.name);
+  const data = CATS.map(c=> Math.round((scores[c.key]-4)/12*100) );
+
+  if(radarChart) radarChart.destroy();
+  const ctx = document.getElementById("radar").getContext("2d");
+  radarChart = new Chart(ctx, {
+    type:"radar",
+    data:{
+      labels: labels,
+      datasets:[{
+        label:"スコア",
+        data: data,
+        backgroundColor:"rgba(122,155,118,0.25)",
+        borderColor:"#7A9B76",
+        borderWidth:2,
+        pointBackgroundColor:"#C88A6B",
+        pointBorderColor:"#fff",
+        pointRadius:4,
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        r:{
+          min:0, max:100,
+          ticks:{ stepSize:25, display:false },
+          grid:{ color:"#E3D9CB" },
+          angleLines:{ color:"#E3D9CB" },
+          pointLabels:{
+            font:{ size:13, family:"'Hiragino Sans',sans-serif", weight:"700" },
+            color:"#4A443C",
+          },
+        }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
